@@ -1,0 +1,51 @@
+body {
+    background-color:rgb(0, 0, 0);
+    padding-top: 100px;
+    font-family:'Courier New', Courier, monospace;
+}
+h1 {
+    color:aliceblue;
+    text-align:center;
+}
+.button {
+    text-align:center;
+}
+#On {
+    background-color:chartreuse;
+    color:rgb(30, 71, 34);
+    padding: 30px 30px;
+    border-radius: 30px;
+    border-color:rgb(113, 255, 95);
+    cursor:pointer;  
+
+}
+#Off {
+    background-color:rgb(246, 2, 2);
+    color:rgb(62, 17, 17);
+    padding: 30px 20px;
+    border-radius: 30px; 
+    border-color:rgb(251, 79, 79);
+    cursor:pointer;  
+
+}
+#Blink {
+    background-color:rgb(134, 244, 248);
+    color:rgb(10, 43, 49);
+    padding: 30px 27px;
+    border-radius: 30px;                                 
+    border-color:blue;
+    cursor:pointer;  
+
+}
+#Toggle {
+    background-color:rgb(230, 162, 242);
+    color:rgb(78, 18, 72);
+    padding: 30px 20px;
+    border-radius: 30px;
+    border-color:blueviolet;
+    cursor:pointer;  
+}
+#h2,#state {
+    color:aliceblue;
+    text-align:center;
+}
