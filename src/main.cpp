@@ -1,12 +1,15 @@
+// Bibliotecas necessárias para WiFi, servidor web, mDNS e gerenciamento de WiFi
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
 #include <WiFiManager.h>
 
+// Definições para o sistema de arquivos e saída de debug
 #define FILESYSTEM SPIFFS
 #define FORMAT_FILESYSTEM false
 #define DBG_OUTPUT_PORT Serial
 
+// Inclusão condicional das bibliotecas do sistema de arquivos
 #if FILESYSTEM == FFat
 #include <FFat.h>
 #endif
@@ -14,16 +17,17 @@
 #include <SPIFFS.h>
 #endif
 
+// Variáveis globais: nome do host, servidor web, arquivo para upload, estado do LED e temporizador
 const char* host = "jaPode";
 WebServer server(80);
-//holds the current upload
 File fsUploadFile;
 
 bool ledState = false;
 bool ledBlink=false;
 unsigned long tmp=0;
+int com=false;
 
-//format bytes
+// Função para formatar o tamanho dos bytes em unidades legíveis (B, KB, MB, GB)
 String formatBytes(size_t bytes) {
   if (bytes < 1024) {
     return String(bytes) + "B";
@@ -36,6 +40,7 @@ String formatBytes(size_t bytes) {
   }
 }
 
+// Função para determinar o tipo de conteúdo MIME baseado na extensão do arquivo
 String getContentType(String filename) {
   if (server.hasArg("download")) {
     return "application/octet-stream";
@@ -67,6 +72,7 @@ String getContentType(String filename) {
   return "text/plain";
 }
 
+// Função para verificar se um arquivo existe no sistema de arquivos
 bool exists(String path){
   bool yes = false;
   File file = FILESYSTEM.open(path, "r");
@@ -77,28 +83,30 @@ bool exists(String path){
   return yes;
 }
 
+// Função para lidar com a leitura de arquivos do sistema de arquivos e enviá-los via servidor
 bool handleFileRead(String path) {
-  DBG_OUTPUT_PORT.println("handleFileRead: " + path);
-  if (path.endsWith("/")) {
+  DBG_OUTPUT_PORT.println("handleFileRead: " + path); // Log do caminho do arquivo
+  if (path.endsWith("/")) { // Se o caminho termina com /, adiciona index.html
     path += "index.html";
   }
-  String contentType = getContentType(path);
-  if (exists(path)) {
-    File file = FILESYSTEM.open(path, "r");
-    server.streamFile(file, contentType);
-    file.close();
+  String contentType = getContentType(path); // Obtém o tipo de conteúdo
+  if (exists(path)) { // Se o arquivo existe
+    File file = FILESYSTEM.open(path, "r"); // Abre o arquivo
+    server.streamFile(file, contentType); // Envia o arquivo via stream
+    file.close(); // Fecha o arquivo
     return true;
   }
-  return false;
+  return false; // Arquivo não encontrado
 }
 
+// Função de configuração inicial, executada uma vez no início
 void setup(void) {
-  DBG_OUTPUT_PORT.begin(115200);
+  DBG_OUTPUT_PORT.begin(115200); // Inicia a comunicação serial
   DBG_OUTPUT_PORT.print("\n");
-  DBG_OUTPUT_PORT.setDebugOutput(true);
-  if (FORMAT_FILESYSTEM) FILESYSTEM.format();
-  FILESYSTEM.begin();
-  {
+  DBG_OUTPUT_PORT.setDebugOutput(true); // Habilita saída de debug
+  if (FORMAT_FILESYSTEM) FILESYSTEM.format(); // Formata o sistema de arquivos se necessário
+  FILESYSTEM.begin(); // Inicia o sistema de arquivos
+  { // Bloco para listar arquivos no sistema de arquivos
       File root = FILESYSTEM.open("/");
       File file = root.openNextFile();
       while(file){
@@ -110,76 +118,91 @@ void setup(void) {
       DBG_OUTPUT_PORT.printf("\n");
   }
 
-
-  //WIFI INIT
-    WiFi.mode(WIFI_STA);
+  // Inicialização do WiFi
+    WiFi.mode(WIFI_STA); // Define o modo WiFi como estação
     WiFiManager wm;
-    wm.autoConnect("Ryan Web Server", "1221 best turma");
+    wm.autoConnect("Ryan Web Server", "1221 best turma"); // Conecta automaticamente ao WiFi usando WiFiManager
   
   DBG_OUTPUT_PORT.println("");
   DBG_OUTPUT_PORT.print("Connected! IP address: ");
-  DBG_OUTPUT_PORT.println(WiFi.localIP());
+  DBG_OUTPUT_PORT.println(WiFi.localIP()); // Imprime o IP local
 
-  MDNS.begin(host);
+  MDNS.begin(host); // Inicia mDNS para acessar via nome
   DBG_OUTPUT_PORT.print("Open http://");
   DBG_OUTPUT_PORT.print(host);
-  DBG_OUTPUT_PORT.println(".local");
+  DBG_OUTPUT_PORT.println(".local"); // Imprime a URL mDNS
 
   pinMode(2, OUTPUT);
+  pinMode(17, INPUT_PULLUP); // Define o pino 2 como saída para o LED
 
-  //SERVER INIT
+  // Inicialização do servidor
 
-server.on("/", HTTP_POST, []() {
-  if(server.hasArg("state")){
+server.on("/", HTTP_POST, []() { // Manipula requisições POST na raiz para controlar o LED
+  if(server.hasArg("state")){ // Se há argumento 'state'
     String state = server.arg("state");
+    if(com){
+      if(state == "on"){ // Liga o LED
+        digitalWrite(2, HIGH);
+        ledBlink = false;
+      }
+      else if(state == "off"){ // Desliga o LED
+        digitalWrite(2, LOW);
+        ledBlink=false;
+      }
+      else if(state == "toggle"){ // Inverte o estado do LED
+        digitalWrite(2, !digitalRead(2));
+        ledBlink=false;
+      }
+      else if(state == "blink") ledBlink = !ledBlink; // Ativa/desativa o piscar
+    }
 
-    if(state == "on"){
-      digitalWrite(2, HIGH);
-      ledBlink = false;
-    }
-    else if(state == "off"){
-      digitalWrite(2, LOW);
-      ledBlink=false;
-    }
-    else if(state == "toggle"){
-      digitalWrite(2, !digitalRead(2));
-      ledBlink=false;
-    }
-    else if(state == "blink") ledBlink = !ledBlink;
   }
 
-  server.send(200, "text/plain", "OK");
+  server.send(200, "text/plain", "OK"); // Responde OK
 });
   
-server.on("/state", HTTP_GET, []() {
+server.on("/state", HTTP_GET, []() { // Manipula GET em /state para obter o estado do LED
     String status;
 
     if (ledBlink) status = "blink";
     else if (digitalRead(2) == HIGH) status = "on";
     else status = "off";
 
-    server.send(200, "text/plain", status);
+    server.send(200, "text/plain", status); // Envia o status
 });
 
-  //called when the url is not defined here
-  //use it to load content from FILESYSTEM
+server.on("/switch-state", HTTP_GET, []() { // Manipula GET em /state para obter o estado do LED
+    String status;
+
+    if (!digitalRead(17)){
+      status = "on";
+      com=true;
+    } 
+    else {
+      status = "off";
+      com=false;
+    }
+    server.send(200, "text/plain", status); // Envia o status
+});
+
+  // Chamado quando a URL não é definida aqui, usa para carregar conteúdo do FILESYSTEM
   server.onNotFound([]() {
     if (!handleFileRead(server.uri())) {
       server.send(404, "text/plain", "FileNotFound");
     }
   });
-  server.begin();
+  server.begin(); // Inicia o servidor
   DBG_OUTPUT_PORT.println("HTTP server started");
 
 }
 
-void loop(void) {
-    if(ledBlink) {
-    if(millis() - tmp >= 500){
-      digitalWrite(2, !digitalRead(2));
-      tmp = millis();
+void loop(void) { // Função loop, executada repetidamente
+    if(ledBlink) { // Se o piscar estiver ativado
+    if(millis() - tmp >= 500){ // A cada 500ms
+      digitalWrite(2, !digitalRead(2)); // Inverte o estado do LED
+      tmp = millis(); // Atualiza o temporizador
     }
   }
-  server.handleClient();
-  delay(2); //allow the cpu to switch to other tasks
+  server.handleClient(); // Processa requisições do cliente
+  delay(2); // Pequeno delay para permitir troca de tarefas
 }

@@ -12,7 +12,7 @@ function ledControl(status){
             let state = xhr.responseText.trim();
             let el = document.getElementById("state");
 
-            console.log("Estado recebido:", state);
+            console.log("Estado LED recebido:", state);
             
             if (state === "blink") {
                 el.innerText = "Piscando";
@@ -32,6 +32,29 @@ function ledControl(status){
     xhr.send();
 }
 
+ function getSwitchStatus() {
+    let xhr = new XMLHttpRequest();
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+            let state = xhr.responseText.trim();
+            let el = document.getElementById("switch-state");
+
+            console.log("Estado Switch recebido:", state);
+            
+            if (state === "on") {
+                el.innerText = "On";
+                el.style.color = "lime";
+            }
+            else {
+                el.innerText = "Off";
+                el.style.color = "red";
+            }
+        }
+    };
+    xhr.open("GET", "/switch-state", true);
+    xhr.send();
+}
+
 document.getElementById("On").addEventListener("click", function() {
     ledControl("on");
     });
@@ -47,5 +70,5 @@ document.getElementById("Blink").addEventListener("click", function() {
 document.getElementById("Toggle").addEventListener("click", function() {
         ledControl("toggle");
     });
-
-setInterval(getLedStatus, 100);
+getLedStatus();
+setInterval(getSwitchStatus, 1000);

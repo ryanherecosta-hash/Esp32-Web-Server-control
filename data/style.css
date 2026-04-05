@@ -45,7 +45,6 @@ h1 {
     border-color:blueviolet;
     cursor:pointer;  
 }
-#h2,#state {
+#status, #switch {
     color:aliceblue;
-    text-align:center;
 }
